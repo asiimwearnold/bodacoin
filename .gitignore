@@ -1,0 +1,12 @@
+node_modules
+.env
+.env.momo
+.env.*
+!.env.example
+!.env.momo.example
+cache
+artifacts
+coverage
+.hardhat
+.local-data
+*.log
