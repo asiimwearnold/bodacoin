@@ -1,53 +1,52 @@
 # Boda Coin (BODA)
 
-Boda Coin is an experimental fixed-supply ERC-20 token and a local web preview for viewing BODA on Ethereum Sepolia. The preview includes separate MTN MoMo sandbox and UGX purchase-order demonstrations. It is **not a live exchange, payment service, or token sale**. Sepolia BODA and all demo balances have no real-world value.
+Boda Coin is an experimental ERC-20 token and a Next.js app for account sign-in and viewing the BODA balance of a linked wallet on Ethereum Sepolia. It is a testnet prototype, not a live exchange, payment service, or token sale. Sepolia BODA and all demonstration balances have no real-world value.
 
-## Current status
+## Current capabilities
 
-- ERC-20 contract: `Boda Coin` (`BODA`), fixed initial supply of 1 billion tokens, minted once to the deployment owner. There is no mint function.
-- Sepolia contract address: `0x7082287C7C2191b2e92fB446D0363c9F2E32Ec9D`.
-- Wallet preview: reads the connected MetaMask account's Sepolia BODA balance; it does not request a transaction signature.
-- MTN integration: sandbox-only Collections RequestToPay/status calls using MTN sandbox EUR and test scenarios. Successful calls update an in-memory demo balance only.
-- UGX order preview: uses a proposed quote of UGX 125 per BODA; users can create sample orders and manually simulate payment, reservation, fulfillment, and pre-delivery refund states. The demo treasury inventory is illustrative and not read from the contract.
-- No accounts, tenant administration, persistent order database, production payment integration, BODA purchase, live token transfer, sale, swap, or cash-out are implemented.
+- Fixed supply of 1 billion BODA, minted once to the deployment owner. The contract has no mint function.
+- Sepolia contract: `0x7082287C7C2191b2e92fB446D0363c9F2E32Ec9D`.
+- Privy sign-in with email, SMS, or Ethereum wallet; email/phone accounts can use an embedded wallet. Users can link more than one wallet.
+- Wallet page reads the selected linked wallet's BODA balance on Sepolia. It does not request a signature or send a transaction.
+- Installable PWA manifest and app icons. Install requires a hosted HTTPS origin; offline account and balance data are not supported or cached.
+- Collapsed test tools include MTN MoMo sandbox requests and a separate simulated UGX order flow. Neither purchases BODA nor transfers money or tokens.
+- `/admin` is a read-only preview dashboard protected by the `BODA_ADMIN_PRIVY_IDS` allowlist.
 
-## Quick start
+Orders, MoMo test payments, and demonstration credits are kept in process memory and reset when the server stops. This is not ready for public financial services or real payments. See [deployment readiness](docs/DEPLOYMENT.md).
 
-Requirements: Node.js 18+ and npm. From the project root:
+## Local setup
+
+Requirements: Node.js 20.9+ and npm.
 
 ```powershell
 npm install
-npm test
-npm run dev:web
+npm run dev
 ```
 
-Open the local URL printed by the preview server. If port 4173 is occupied, it tries the next available port. Connect MetaMask on Sepolia to view the wallet balance.
+Configure `NEXT_PUBLIC_PRIVY_APP_ID` in `.env` before opening the app. Create the Privy app and enable the configured sign-in methods as described in [Accounts and wallet access](docs/ACCOUNTS.md). The local app opens at `http://127.0.0.1:4173`. The development server binds to loopback, so it is not directly installable or reachable from a phone on your Wi-Fi.
 
-For MTN sandbox testing, copy `.env.momo.example` to `.env.momo`, enter sandbox credentials locally, then restart the preview. Never commit or share `.env.momo`. See [MTN MoMo sandbox guide](docs/MTN_MOMO_SANDBOX.md).
+For a local contract check, run `npm test` and `npm run compile`. For MTN sandbox testing, copy `.env.momo.example` to `.env.momo` and fill in sandbox credentials. Never commit either local environment file.
+
+## Install on a phone
+
+Deploy to a Node.js-capable Next.js host with HTTPS and configure the deployed origin in Privy. Open the hosted site in Android Chrome and use its browser menu to install or add BODA to the home screen. The app also has the web manifest and icons required for installation. See [Mobile and PWA](docs/MOBILE.md). Test account sign-in and wallet connection on the actual phones and browsers your users will use.
 
 ## Documentation
 
-- [Development setup and workflows](docs/DEVELOPMENT.md)
+- [Development setup](docs/DEVELOPMENT.md)
 - [Architecture and API routes](docs/ARCHITECTURE.md)
-- [Security and secret handling](docs/SECURITY.md)
+- [Security and secrets](docs/SECURITY.md)
+- [Accounts and wallet access](docs/ACCOUNTS.md)
+- [Admin dashboard](docs/ADMIN_DASHBOARD.md)
+- [Mobile and PWA](docs/MOBILE.md)
 - [Testing and deployment readiness](docs/DEPLOYMENT.md)
-- [MTN MoMo sandbox setup](docs/MTN_MOMO_SANDBOX.md)
+- [MTN MoMo sandbox](docs/MTN_MOMO_SANDBOX.md)
 - [Project status and roadmap](docs/ROADMAP.md)
 
 ## Proposed pricing (not active)
 
-The current draft quote is **UGX 125 per BODA**, so UGX 100,000 corresponds to 800 BODA before provider fees. The proposed policy shows the MTN fee separately and adds it to the customer's total. This is an issuer-set proposal, not a market price, guarantee, or peg; no live offer is available.
+The draft quote is UGX 125 per BODA, so UGX 100,000 corresponds to 800 BODA before provider fees. This is an issuer-set proposal, not a market quote, guarantee, or peg. No live offer is available.
 
 ## Before pushing to GitHub
 
-1. Review [security guidance](docs/SECURITY.md) and confirm `.env`, `.env.momo`, and all private keys remain untracked.
-2. Run `npm test` and `npm run compile` locally.
-3. Review the complete staged diff before committing. Do not include `node_modules`, `artifacts`, `cache`, local wallet keys, API keys, or RPC credentials.
-
-## Hosting notice
-
-The current preview is for local development. Its server binds to `127.0.0.1`, order and inventory data live only in memory, and its demo API routes have no user authentication. **Do not expose this version as a public hosted service.** Read [deployment readiness](docs/DEPLOYMENT.md) before choosing a host. A private test host still needs access controls, host binding configuration, secret management, and an explicit decision about the sandbox endpoints.
-
-## License
-
-No license has been selected yet. Do not assume this repository grants permission to reuse or redistribute the code until a license file is added.
+Review the staged file list and confirm `.env`, `.env.momo`, private keys, RPC credentials, `node_modules`, build output, and generated artifacts are excluded. Run the project tests and compile steps before a release. No license has been selected; do not assume the repository grants reuse rights.

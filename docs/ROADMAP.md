@@ -4,6 +4,8 @@
 
 - Fixed-supply BODA ERC-20 contract and Hardhat scripts
 - Sepolia wallet balance preview
+- Privy account sign-in, linked wallets, and admin ID allowlist
+- Mobile customer layout and installable PWA manifest/icons
 - Sample shared-token tenant pages
 - MTN MoMo EUR sandbox request and status check
 - Local UGX quote and order-state simulation at proposed UGX 125 per BODA
@@ -11,7 +13,7 @@
 
 ## Not implemented
 
-- Public tenant accounts or administration
+- Tenant creation, tenant-specific settings, or tenant data separation
 - Persistent orders or inventory
 - Production MTN credentials, collections, refunds, or settlement reconciliation
 - Live UGX pricing, order limits, customer fees, KYC, or user terms
@@ -20,8 +22,8 @@
 
 ## Milestones
 
-1. **Repository handoff:** review documentation, ensure secrets and generated folders are ignored, run tests and compile, then create the GitHub repository and push.
-2. **Private staging hardening:** configure a Node host, restrict access, isolate sandbox credentials, and add protection for API routes before allowing external testers.
+1. **Repository handoff:** reconcile docs, ensure secrets and generated folders are ignored, add CI checks, run tests and compile, then create the GitHub repository and push.
+2. **Private staging and phone trial:** configure a Node host with HTTPS, restrict access, isolate sandbox credentials, test Privy/wallet behavior on phones, and add hosting-level API limits before allowing external testers.
 3. **Production-readiness review:** obtain MTN's written position on crypto-related Collections, production fees and settlement; seek Ugandan legal/compliance guidance on the proposed activity, FIA registration and AML/KYC obligations, payment-provider restrictions, consumer disclosures, and tax.
 4. **Production architecture:** only after approvals, build persistent order records, verified MTN events, reconciliation, expiring quotes, secure treasury inventory, transaction signing, chain confirmation, refund workflow, monitoring, and audit trails.
 

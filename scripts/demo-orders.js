@@ -27,7 +27,10 @@ function publicOrder(order) {
   return { ...order };
 }
 
-function createOrder({ amountUgx, recipientAddress }) {
+function createOrder({ amountUgx, recipientAddress, userId }) {
+  if (typeof userId !== "string" || !userId.startsWith("did:privy:")) {
+    throw orderError("Sign in to create a preview order.", 401);
+  }
   const amount = Number(amountUgx);
   if (!Number.isSafeInteger(amount) || amount < UGX_PER_BODA || amount > MAX_ORDER_UGX) {
     throw orderError(`Enter a whole UGX amount from ${UGX_PER_BODA.toLocaleString("en-US")} to ${MAX_ORDER_UGX.toLocaleString("en-US")}.`);
@@ -38,6 +41,7 @@ function createOrder({ amountUgx, recipientAddress }) {
 
   const order = {
     orderId: randomUUID(),
+    userId,
     amountUgx: amount,
     bodaAmount: Number((amount / UGX_PER_BODA).toFixed(3)),
     ugxPerBoda: UGX_PER_BODA,
@@ -52,9 +56,9 @@ function createOrder({ amountUgx, recipientAddress }) {
   return publicOrder(order);
 }
 
-function updateOrderStatus(orderId, nextStatus) {
+function updateOrderStatus(orderId, nextStatus, userId) {
   const order = orders.get(orderId);
-  if (!order) throw orderError("Preview order not found. It may have been cleared when the local server restarted.", 404);
+  if (!order || order.userId !== userId) throw orderError("Preview order not found. It may have been cleared when the local server restarted.", 404);
   if (!Object.hasOwn(allowedTransitions, nextStatus)) throw orderError("Choose a valid simulated order status.");
   if (!allowedTransitions[order.status].has(nextStatus)) {
     throw orderError(`Cannot simulate ${nextStatus} after ${order.status}.`, 409);
@@ -83,8 +87,11 @@ function updateOrderStatus(orderId, nextStatus) {
   return publicOrder(order);
 }
 
-function listOrders() {
-  return [...orders.values()].reverse().map(publicOrder);
+function listOrders(userId) {
+  return [...orders.values()]
+    .filter((order) => !userId || order.userId === userId)
+    .reverse()
+    .map(publicOrder);
 }
 
 function getDemoTreasury() {

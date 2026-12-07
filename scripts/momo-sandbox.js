@@ -1,4 +1,7 @@
 const { randomUUID } = require("node:crypto");
+const path = require("node:path");
+
+require("dotenv").config({ path: path.resolve(process.cwd(), ".env.momo") });
 
 const API_ROOT = "https://sandbox.momodeveloper.mtn.com";
 const TEST_CURRENCY = "EUR";
@@ -11,7 +14,7 @@ const TEST_SCENARIOS = Object.freeze({
 });
 
 const payments = new Map();
-let demoBodaBalance = 0;
+const demoBodaBalances = new Map();
 let cachedToken = null;
 let cachedTokenExpiresAt = 0;
 
@@ -91,7 +94,10 @@ function normalizeAmount(value) {
   return String(amount);
 }
 
-async function requestTestPayment({ scenario, amount }) {
+async function requestTestPayment({ scenario, amount, userId }) {
+  if (typeof userId !== "string" || !userId.startsWith("did:privy:")) {
+    throw new MomoSandboxError("Sign in to submit a sandbox request.", 401);
+  }
   const payerNumber = TEST_SCENARIOS[scenario];
   if (!payerNumber) throw new MomoSandboxError("Choose one of the listed sandbox scenarios.", 400);
 
@@ -127,14 +133,16 @@ async function requestTestPayment({ scenario, amount }) {
   await parseJson(response);
   if (response.status !== 202) throw mapMtnError(response.status);
   payments.set(referenceId, {
+    userId,
     amount: Number(payload.amount),
     creditedDemoBoda: 0,
   });
   return { referenceId, status: "PENDING", amount: payload.amount, currency: TEST_CURRENCY };
 }
 
-async function getTestPaymentStatus(referenceId) {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(referenceId) || !payments.has(referenceId)) {
+async function getTestPaymentStatus(referenceId, userId) {
+  const payment = payments.get(referenceId);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(referenceId) || !payment || payment.userId !== userId) {
     throw new MomoSandboxError("That sandbox payment was not started by this preview session.", 404);
   }
 
@@ -157,23 +165,22 @@ async function getTestPaymentStatus(referenceId) {
   if (!response.ok) throw mapMtnError(response.status);
   const allowedStatuses = new Set(["PENDING", "SUCCESSFUL", "FAILED"]);
   const status = allowedStatuses.has(payload.status) ? payload.status : "PENDING";
-  const payment = payments.get(referenceId);
   if (status === "SUCCESSFUL" && payment.creditedDemoBoda === 0) {
     payment.creditedDemoBoda = payment.amount * DEMO_BODA_PER_EUR;
-    demoBodaBalance += payment.creditedDemoBoda;
+    demoBodaBalances.set(userId, (demoBodaBalances.get(userId) || 0) + payment.creditedDemoBoda);
   }
   return {
     referenceId,
     status,
     demoBodaCredited: payment.creditedDemoBoda,
-    demoBodaBalance,
+    demoBodaBalance: demoBodaBalances.get(userId) || 0,
     demoBodaPerEur: DEMO_BODA_PER_EUR,
     onChainBodaCredited: false,
   };
 }
 
-function getDemoBalance() {
-  return { demoBodaBalance, demoBodaPerEur: DEMO_BODA_PER_EUR, onChainBodaCredited: false };
+function getDemoBalance(userId) {
+  return { demoBodaBalance: demoBodaBalances.get(userId) || 0, demoBodaPerEur: DEMO_BODA_PER_EUR, onChainBodaCredited: false };
 }
 
 module.exports = { MomoSandboxError, isConfigured, requestTestPayment, getTestPaymentStatus, getDemoBalance };
