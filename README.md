@@ -11,6 +11,7 @@ Boda Coin is an experimental ERC-20 token and a Next.js app for account sign-in 
 - Installable PWA manifest and app icons. Install requires a hosted HTTPS origin; offline account and balance data are not supported or cached.
 - Collapsed test tools include MTN MoMo sandbox requests and a separate simulated UGX order flow. Neither purchases BODA nor transfers money or tokens.
 - `/admin` is a read-only preview dashboard protected by the `BODA_ADMIN_PRIVY_IDS` allowlist.
+- PostgreSQL stores signed-in Privy IDs, demo UGX orders, and MTN sandbox request records when `DATABASE_URL` is configured.
 
 Orders, MoMo test payments, and demonstration credits are kept in process memory and reset when the server stops. This is not ready for public financial services or real payments. See [deployment readiness](docs/DEPLOYMENT.md).
 
@@ -26,6 +27,8 @@ npm run dev
 Configure `NEXT_PUBLIC_PRIVY_APP_ID` in `.env` before opening the app. Create the Privy app and enable the configured sign-in methods as described in [Accounts and wallet access](docs/ACCOUNTS.md). The local app opens at `http://127.0.0.1:4173`. The development server binds to loopback, so it is not directly installable or reachable from a phone on your Wi-Fi.
 
 For a local contract check, run `npm test` and `npm run compile`. For MTN sandbox testing, copy `.env.momo.example` to `.env.momo` and fill in sandbox credentials. Never commit either local environment file.
+
+For persistent web preview data, create a Neon PostgreSQL database and put its pooled connection string in `.env` as `DATABASE_URL`. The app initializes its database tables on the first authenticated API request. See [Deployment](docs/DEPLOYMENT.md).
 
 ## Install on a phone
 

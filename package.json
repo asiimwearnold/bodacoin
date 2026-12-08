@@ -26,6 +26,7 @@
     "hardhat": "^2.28.0"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "@openzeppelin/contracts": "5.0.2",
     "@privy-io/react-auth": "^3.52.2",
     "jose": "^6.3.0",

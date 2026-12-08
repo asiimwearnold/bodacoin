@@ -6,7 +6,11 @@ export const runtime = "nodejs";
 export async function GET(request) {
   const access = await requireUserAccess(request);
   if (access instanceof Response) return access;
-  return jsonResponse({ orders: demoOrders.listOrders(access.userId) });
+  try {
+    return jsonResponse({ orders: await demoOrders.listOrders(access.userId) });
+  } catch (error) {
+    return safeErrorResponse(error, "Could not load saved orders.");
+  }
 }
 
 export async function POST(request) {
@@ -16,7 +20,7 @@ export async function POST(request) {
   const body = await readJsonBody(request);
   if (body.error) return jsonResponse({ error: body.error }, body.status);
   try {
-    return jsonResponse(demoOrders.createOrder({ ...body.value, userId: access.userId }), 201);
+    return jsonResponse(await demoOrders.createOrder({ ...body.value, userId: access.userId }), 201);
   } catch (error) {
     return safeErrorResponse(error);
   }

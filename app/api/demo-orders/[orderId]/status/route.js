@@ -11,7 +11,7 @@ export async function POST(request, { params }) {
   if (body.error) return jsonResponse({ error: body.error }, body.status);
   try {
     const { orderId } = await params;
-    return jsonResponse(demoOrders.updateOrderStatus(orderId, body.value.status, access.userId));
+    return jsonResponse(await demoOrders.updateOrderStatus(orderId, body.value.status, access.userId));
   } catch (error) {
     return safeErrorResponse(error);
   }

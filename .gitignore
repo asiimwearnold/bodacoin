@@ -13,3 +13,4 @@ coverage
 .hardhat
 .local-data
 *.log
+.neon

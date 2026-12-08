@@ -1,5 +1,6 @@
 const { randomUUID } = require("node:crypto");
 const path = require("node:path");
+const { ensureDatabaseSchema, getDatabase } = require("../lib/server/database.js");
 
 require("dotenv").config({ path: path.resolve(process.cwd(), ".env.momo") });
 
@@ -13,8 +14,6 @@ const TEST_SCENARIOS = Object.freeze({
   failed: "46733123450",
 });
 
-const payments = new Map();
-const demoBodaBalances = new Map();
 let cachedToken = null;
 let cachedTokenExpiresAt = 0;
 
@@ -112,6 +111,11 @@ async function requestTestPayment({ scenario, amount, userId }) {
     payeeNote: "BODA MoMo sandbox test",
   };
 
+  await ensureDatabaseSchema();
+  const sql = getDatabase();
+  await sql`INSERT INTO boda_momo_payments(reference_id, user_id, amount, currency, status)
+    VALUES (${referenceId}, ${userId}, ${Number(payload.amount)}, ${TEST_CURRENCY}, 'PENDING')`;
+
   let response;
   try {
     response = await fetch(`${API_ROOT}/collection/v1_0/requesttopay`, {
@@ -127,24 +131,27 @@ async function requestTestPayment({ scenario, amount, userId }) {
       signal: AbortSignal.timeout(15000),
     });
   } catch {
+    await sql`UPDATE boda_momo_payments SET status = 'FAILED', updated_at = NOW() WHERE reference_id = ${referenceId}`;
     throw new MomoSandboxError("Could not reach the MTN sandbox payment service.", 502);
   }
 
   await parseJson(response);
-  if (response.status !== 202) throw mapMtnError(response.status);
-  payments.set(referenceId, {
-    userId,
-    amount: Number(payload.amount),
-    creditedDemoBoda: 0,
-  });
+  if (response.status !== 202) {
+    await sql`UPDATE boda_momo_payments SET status = 'FAILED', updated_at = NOW() WHERE reference_id = ${referenceId}`;
+    throw mapMtnError(response.status);
+  }
   return { referenceId, status: "PENDING", amount: payload.amount, currency: TEST_CURRENCY };
 }
 
 async function getTestPaymentStatus(referenceId, userId) {
-  const payment = payments.get(referenceId);
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(referenceId) || !payment || payment.userId !== userId) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(referenceId)) {
     throw new MomoSandboxError("That sandbox payment was not started by this preview session.", 404);
   }
+
+  await ensureDatabaseSchema();
+  const sql = getDatabase();
+  const [payment] = await sql`SELECT * FROM boda_momo_payments WHERE reference_id = ${referenceId} AND user_id = ${userId}`;
+  if (!payment) throw new MomoSandboxError("That sandbox payment was not started by this account.", 404);
 
   const accessToken = await getAccessToken();
   let response;
@@ -165,22 +172,28 @@ async function getTestPaymentStatus(referenceId, userId) {
   if (!response.ok) throw mapMtnError(response.status);
   const allowedStatuses = new Set(["PENDING", "SUCCESSFUL", "FAILED"]);
   const status = allowedStatuses.has(payload.status) ? payload.status : "PENDING";
-  if (status === "SUCCESSFUL" && payment.creditedDemoBoda === 0) {
-    payment.creditedDemoBoda = payment.amount * DEMO_BODA_PER_EUR;
-    demoBodaBalances.set(userId, (demoBodaBalances.get(userId) || 0) + payment.creditedDemoBoda);
-  }
+  const credit = status === "SUCCESSFUL" ? Number(payment.amount) * DEMO_BODA_PER_EUR : 0;
+  const [savedPayment] = await sql`UPDATE boda_momo_payments SET
+    status = ${status},
+    credited_demo_boda = CASE WHEN ${status} = 'SUCCESSFUL' AND credited_demo_boda = 0 THEN ${credit} ELSE credited_demo_boda END,
+    updated_at = NOW()
+    WHERE reference_id = ${referenceId} AND user_id = ${userId} RETURNING credited_demo_boda`;
+  const [balance] = await sql`SELECT COALESCE(SUM(credited_demo_boda), 0)::text AS total FROM boda_momo_payments WHERE user_id = ${userId}`;
   return {
     referenceId,
     status,
-    demoBodaCredited: payment.creditedDemoBoda,
-    demoBodaBalance: demoBodaBalances.get(userId) || 0,
+    demoBodaCredited: Number(savedPayment.credited_demo_boda),
+    demoBodaBalance: Number(balance.total),
     demoBodaPerEur: DEMO_BODA_PER_EUR,
     onChainBodaCredited: false,
   };
 }
 
-function getDemoBalance(userId) {
-  return { demoBodaBalance: demoBodaBalances.get(userId) || 0, demoBodaPerEur: DEMO_BODA_PER_EUR, onChainBodaCredited: false };
+async function getDemoBalance(userId) {
+  await ensureDatabaseSchema();
+  const sql = getDatabase();
+  const [balance] = await sql`SELECT COALESCE(SUM(credited_demo_boda), 0)::text AS total FROM boda_momo_payments WHERE user_id = ${userId}`;
+  return { demoBodaBalance: Number(balance.total), demoBodaPerEur: DEMO_BODA_PER_EUR, onChainBodaCredited: false };
 }
 
 module.exports = { MomoSandboxError, isConfigured, requestTestPayment, getTestPaymentStatus, getDemoBalance };

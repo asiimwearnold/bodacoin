@@ -9,12 +9,14 @@
 - Sample shared-token tenant pages
 - MTN MoMo EUR sandbox request and status check
 - Local UGX quote and order-state simulation at proposed UGX 125 per BODA
-- Illustrative in-memory treasury inventory and simulated reserve/fulfillment/refund states
+- PostgreSQL persistence for Privy IDs, demo order records, and MTN sandbox request/status/demo-credit records
+- Admin account directory and separate sandbox payment ledger
+- Illustrative treasury inventory and simulated order states
 
 ## Not implemented
 
 - Tenant creation, tenant-specific settings, or tenant data separation
-- Persistent orders or inventory
+- Production-grade order/payment ledger, reconciliation, or on-chain transaction history
 - Production MTN credentials, collections, refunds, or settlement reconciliation
 - Live UGX pricing, order limits, customer fees, KYC, or user terms
 - BODA minting, sale, transfer delivery, exchange listing, swap, or cash-out
@@ -25,7 +27,7 @@
 1. **Repository handoff:** reconcile docs, ensure secrets and generated folders are ignored, add CI checks, run tests and compile, then create the GitHub repository and push.
 2. **Private staging and phone trial:** configure a Node host with HTTPS, restrict access, isolate sandbox credentials, test Privy/wallet behavior on phones, and add hosting-level API limits before allowing external testers.
 3. **Production-readiness review:** obtain MTN's written position on crypto-related Collections, production fees and settlement; seek Ugandan legal/compliance guidance on the proposed activity, FIA registration and AML/KYC obligations, payment-provider restrictions, consumer disclosures, and tax.
-4. **Production architecture:** only after approvals, build persistent order records, verified MTN events, reconciliation, expiring quotes, secure treasury inventory, transaction signing, chain confirmation, refund workflow, monitoring, and audit trails.
+4. **Production architecture:** only after approvals, build verified MTN events, reconciliation, expiring quotes, secure treasury inventory, transaction signing, chain confirmation, refund workflow, monitoring, and audit trails. Current PostgreSQL records are preview records, not a production financial ledger.
 
 The current quote of UGX 125 per BODA is a draft issuer-set price, not a market quote or guarantee. The current order and treasury simulations are not payments or token deliveries. No live launch should be inferred from this roadmap.
 

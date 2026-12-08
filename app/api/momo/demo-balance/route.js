@@ -6,5 +6,9 @@ export const runtime = "nodejs";
 export async function GET(request) {
   const access = await requireUserAccess(request);
   if (access instanceof Response) return access;
-  return jsonResponse(momoSandbox.getDemoBalance(access.userId));
+  try {
+    return jsonResponse(await momoSandbox.getDemoBalance(access.userId));
+  } catch {
+    return jsonResponse({ error: "Could not load the saved demo balance." }, 503);
+  }
 }

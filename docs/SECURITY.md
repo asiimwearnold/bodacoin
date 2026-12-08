@@ -25,10 +25,10 @@ If a secret is exposed, revoke or rotate it with the provider and move assets to
 
 ## Hosting safety limits
 
-The development server is bound to loopback. The app now requires individual Privy user sessions, and demo orders and MTN sandbox balances are scoped to the signed-in user. The account provider does not make order storage persistent: demo data remains in process memory. Account/profile information is not stored in an app database, and users cannot yet manage a durable transaction history. Do not treat the current controls as production payment security. MTN API credentials must remain server-side and sandbox routes should also be limited at the hosting/reverse-proxy layer.
+The development server is bound to loopback. The app requires individual Privy user sessions. With `DATABASE_URL` configured, demo orders and MTN sandbox payment references/statuses are stored in PostgreSQL and scoped to the signed-in Privy ID. The app does not store email or phone profile data. This does not make the preview a production payment system: MoMo is still sandbox-only, UGX orders remain simulations, and token delivery is not performed. MTN API credentials must remain server-side and sandbox routes should also be limited at the hosting/reverse-proxy layer.
 
 Production would require a security review, access controls, rate limiting, robust input validation, audit logging, persistent storage, secret manager, secure treasury signing, monitoring, backup and incident-response procedures.
 
 ## Dependency advisory status
 
-The last recorded `npm audit --omit=dev --audit-level=high` reported 14 high-severity transitive advisories in the Privy/WalletConnect dependency tree, including `ws` and `zod`. A non-forced `npm audit fix` did not clear them; the force fix proposed a Privy downgrade and was not applied. This finding must be refreshed against the current lockfile and resolved with compatible upstream updates before public deployment.
+The latest `npm install` summary reported 34 dependency advisories, including 18 high-severity advisories. The full advisory list has not been reviewed in this milestone. Run `npm audit` against the current lockfile and resolve or document compatible fixes before public deployment; do not use `npm audit fix --force` without reviewing the proposed dependency changes.
