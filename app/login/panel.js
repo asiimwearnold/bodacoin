@@ -26,7 +26,7 @@ export default function LoginPanel() {
         <button className="button button-primary" type="button" disabled={!ready} onClick={() => login()}>
           {!ready ? "Preparing secure sign-in…" : "Create account or sign in"}
         </button>
-        <p className="account-gate-help" role="status">{error?.message || "Email and phone users can receive an embedded Ethereum wallet. Wallet sign-in connects an existing wallet."}</p>
+        <p className="account-gate-help" role={error ? "alert" : "status"}>{error?.message || "Email and phone users can receive an embedded Ethereum wallet. Wallet sign-in connects an existing wallet."}</p>
         <small>Currently connected to the Sepolia test environment. Do not use real funds here.</small>
       </section>
     </main>

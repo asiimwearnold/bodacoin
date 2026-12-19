@@ -1,34 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useWallets } from "@privy-io/react-auth";
+import constants from "../../lib/constants.json";
 import AccountMenu from "./AccountMenu";
 
-const TOKEN_ADDRESS = "0x7082287C7C2191b2e92fB446D0363c9F2E32Ec9D";
-const SEPOLIA_CHAIN_ID = "0xaa36a7";
+const TOKEN_ADDRESS = constants.TOKEN_ADDRESS;
+const SEPOLIA_CHAIN_ID = constants.SEPOLIA_CHAIN_ID;
 const BALANCE_OF_SELECTOR = "70a08231";
-const DECIMALS = 18;
-const UGX_PER_BODA = 125;
-
-const ORDER_STATUS_LABELS = {
-  QUOTE_CREATED: "Quote created",
-  PENDING: "Payment pending (simulated)",
-  SUCCESSFUL: "Successful (simulated)",
-  DELIVERY_PENDING: "Delivery pending (simulated)",
-  FULFILLED: "Fulfilled (simulated)",
-  FAILED: "Failed (simulated)",
-  REFUNDED: "Refunded (simulated)",
-};
-
-const ORDER_STATUS_TRANSITIONS = {
-  QUOTE_CREATED: ["PENDING", "SUCCESSFUL", "FAILED"],
-  PENDING: ["SUCCESSFUL", "FAILED"],
-  SUCCESSFUL: ["DELIVERY_PENDING", "REFUNDED"],
-  DELIVERY_PENDING: ["FULFILLED", "REFUNDED"],
-  FULFILLED: [],
-  FAILED: [],
-  REFUNDED: [],
-};
+const DECIMALS = constants.DECIMALS;
+const UGX_PER_BODA = constants.UGX_PER_BODA;
+const ORDER_STATUS_LABELS = constants.ORDER_STATUS_LABELS;
+const ORDER_STATUS_TRANSITIONS = constants.ORDER_STATUS_TRANSITIONS;
 
 function formatUnits(rawValue, decimals) {
   const value = BigInt(rawValue);
@@ -73,6 +57,12 @@ export default function BodaPreview({ tenants }) {
   const [orderError, setOrderError] = useState(false);
   const [orderBusy, setOrderBusy] = useState(false);
   const [orders, setOrders] = useState([]);
+  const [ordersError, setOrdersError] = useState("");
+  const [faucetInfo, setFaucetInfo] = useState(null);
+  const [faucetTransfer, setFaucetTransfer] = useState(null);
+  const [faucetBusy, setFaucetBusy] = useState(false);
+  const [faucetMessage, setFaucetMessage] = useState("");
+  const [faucetError, setFaucetError] = useState(false);
 
   const activeTenant = tenants[activeTenantId] || tenants[tenantIds[0]];
   const estimatedBoda = Number(orderAmount) > 0 ? Number(orderAmount) / UGX_PER_BODA : 0;
@@ -80,30 +70,39 @@ export default function BodaPreview({ tenants }) {
     () => ORDER_STATUS_TRANSITIONS[currentOrder?.status] || [],
     [currentOrder?.status],
   );
+  const faucetRecipient = walletAccount || selectedWalletAddress || wallets[0]?.address || "";
+  const faucetAmount = Number(faucetInfo?.faucetBodaAmount) || constants.FAUCET_BODA_AMOUNT;
+  const faucetCopy = !faucetInfo
+    ? ""
+    : faucetInfo.configured
+      ? `Request ${faucetAmount.toLocaleString("en-US")} test BODA from the treasury wallet to your selected wallet. Test tokens only; this is not a purchase or sale.${!faucetInfo.eligible && faucetInfo.nextEligibleAt ? ` Next request available after ${new Date(faucetInfo.nextEligibleAt).toLocaleString()}.` : ""}`
+      : "The treasury faucet is not configured on the server yet.";
 
   useEffect(() => {
-    const requestedId = new URLSearchParams(window.location.search).get("tenant");
-    if (requestedId && tenants[requestedId]) setActiveTenantId(requestedId);
-
     async function loadInitialData() {
+      const requestedId = new URLSearchParams(window.location.search).get("tenant");
       try {
-        const config = await readApiResponse(await fetch("/api/momo/config", { cache: "no-store" }));
+        const [configResponse, balanceResponse] = await Promise.all([
+          fetch("/api/momo/config", { cache: "no-store" }),
+          fetch("/api/momo/demo-balance", { cache: "no-store" }),
+        ]);
+        const config = await readApiResponse(configResponse);
+        const demoBalance = await readApiResponse(balanceResponse);
         setMomoConfig(config);
         setMomoStatus(config.configured
           ? `Sandbox ready. Test credits use a demo rate of ${config.demoBodaPerEur} BODA per EUR.`
           : "Add the MTN sandbox credentials to .env.momo and restart the preview to enable the test.");
-        const demoBalance = await readApiResponse(await fetch("/api/momo/demo-balance", { cache: "no-store" }));
         setMomoDemoBalance(Number(demoBalance.demoBodaBalance) || 0);
       } catch (error) {
         setMomoError(true);
         setMomoStatus(error.message || "Could not load sandbox settings.");
       }
+      await refreshFaucetInfo();
+      if (requestedId && tenants[requestedId]) setActiveTenantId(requestedId);
       await refreshOrders();
     }
 
     loadInitialData();
-
-    if (wallets.length) updateWallet(wallets[0].address, false);
     // The initial effect deliberately runs once; tenant data is static configuration.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -163,8 +162,70 @@ export default function BodaPreview({ tenants }) {
     try {
       const result = await readApiResponse(await fetch("/api/demo-orders", { cache: "no-store" }));
       setOrders(result.orders || []);
+      setOrdersError("");
+    } catch (error) {
+      setOrdersError(error?.message || "Could not load preview orders.");
+    }
+  }
+
+  async function refreshFaucetInfo() {
+    try {
+      const info = await readApiResponse(await fetch("/api/treasury/faucet", { cache: "no-store" }));
+      setFaucetInfo(info);
+      if (info.lastTransfer) setFaucetTransfer(info.lastTransfer);
     } catch {
-      setOrders([]);
+      // Keep the current faucet panel state when a refresh fails.
+    }
+  }
+
+  async function requestFaucet() {
+    if (!faucetRecipient) {
+      setFaucetError(true);
+      setFaucetMessage("Link a wallet before requesting test BODA.");
+      return;
+    }
+    setFaucetBusy(true);
+    setFaucetError(false);
+    setFaucetMessage("Sending test BODA from the treasury wallet…");
+    try {
+      const transfer = await readApiResponse(await fetch("/api/treasury/faucet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recipientAddress: faucetRecipient }),
+      }));
+      setFaucetTransfer(transfer);
+      setFaucetMessage(`Transfer submitted to ${transfer.recipientAddress}. It can take a few seconds to confirm on Sepolia.`);
+      setFaucetInfo((current) => (current ? { ...current, eligible: false } : current));
+    } catch (error) {
+      setFaucetError(true);
+      setFaucetMessage(error.message || "Could not request test BODA.");
+    } finally {
+      setFaucetBusy(false);
+    }
+  }
+
+  async function checkFaucetStatus() {
+    if (!faucetTransfer?.transferId) return;
+    setFaucetBusy(true);
+    setFaucetError(false);
+    try {
+      const transfer = await readApiResponse(await fetch(`/api/treasury/transfers/${encodeURIComponent(faucetTransfer.transferId)}`, { cache: "no-store" }));
+      setFaucetTransfer(transfer);
+      if (transfer.status === "CONFIRMED") {
+        setFaucetMessage("Test BODA confirmed on Sepolia. Your balance will refresh.");
+        if (transfer.recipientAddress) updateWallet(transfer.recipientAddress, false);
+        await refreshFaucetInfo();
+      } else if (transfer.status === "FAILED") {
+        setFaucetError(true);
+        setFaucetMessage(transfer.error || "The Sepolia transfer failed.");
+      } else {
+        setFaucetMessage("Transfer is still waiting for Sepolia confirmation. Check again shortly.");
+      }
+    } catch (error) {
+      setFaucetError(true);
+      setFaucetMessage(error.message || "Could not check the transfer status.");
+    } finally {
+      setFaucetBusy(false);
     }
   }
 
@@ -264,7 +325,7 @@ export default function BodaPreview({ tenants }) {
       setCurrentOrder(order);
       setOrderStatusChoice((ORDER_STATUS_TRANSITIONS[order.status] || [])[0] || "");
       setOrderMessage(`Created demo order ${order.orderId}. No payment was requested.`);
-      await Promise.all([refreshOrders(), refreshInventory()]);
+      await refreshOrders();
     } catch (error) {
       setOrderError(true);
       setOrderMessage(error.message || "Could not create the simulated order.");
@@ -288,7 +349,7 @@ export default function BodaPreview({ tenants }) {
       const nextStatuses = ORDER_STATUS_TRANSITIONS[order.status] || [];
       setOrderStatusChoice(nextStatuses[0] || "");
       setOrderMessage(`${ORDER_STATUS_LABELS[order.status] || order.status}. Simulated only; no money or tokens moved.`);
-      await Promise.all([refreshOrders(), refreshInventory()]);
+      await refreshOrders();
     } catch (error) {
       setOrderError(true);
       setOrderMessage(error.message || "Could not update the simulated order.");
@@ -302,12 +363,12 @@ export default function BodaPreview({ tenants }) {
   return (
     <div className="site-shell">
       <header className="topbar">
-        <a className="brand" href="/" aria-label="Boda Coin home">
+        <Link className="brand" href="/" aria-label="Boda Coin home">
           <span className="brand-mark" aria-hidden="true">B</span>
           <span>BODA<span className="brand-muted"> / TESTNET</span></span>
-        </a>
+        </Link>
         <div className="topbar-actions">
-        <a className="admin-entry-link" href="/admin">Admin dashboard</a>
+          <Link className="admin-entry-link" href="/admin">Admin dashboard</Link>
           <label className="tenant-picker-label" htmlFor="tenant-select">COMMUNITY</label>
           <select className="tenant-picker" id="tenant-select" aria-label="Choose a community" onChange={(event) => selectTenant(event.target.value)} value={activeTenantId}>
             {tenantIds.map((id) => <option key={id} value={id}>{tenants[id].name}</option>)}
@@ -363,6 +424,32 @@ export default function BodaPreview({ tenants }) {
           </label>}
           <p className="balance-network-note">BODA is your token balance. Sepolia ETH is separate and is only used for testnet gas fees.</p>
           <div className="status" data-kind={walletError ? "error" : ""} role="status" aria-live="polite">{walletStatus}</div>
+          {faucetInfo && (
+            <div className="faucet-panel">
+              <div>
+                <p className="section-kicker">SEPOLIA TEST FAUCET</p>
+                <p className="faucet-copy">{faucetCopy}</p>
+              </div>
+              <button
+                className="button button-outline"
+                disabled={!faucetInfo.configured || !faucetInfo.eligible || !faucetRecipient || faucetBusy}
+                onClick={requestFaucet}
+                type="button"
+              >
+                {faucetBusy ? "Requesting…" : faucetInfo.eligible ? `Request ${faucetAmount.toLocaleString("en-US")} BODA` : "Faucet cooling down"}
+              </button>
+            </div>
+          )}
+          {faucetMessage && <p className="faucet-transfer" data-kind={faucetError ? "error" : ""} role="status" aria-live="polite">{faucetMessage}</p>}
+          {faucetTransfer && (
+            <div className="faucet-transfer">
+              <span>Last test faucet transfer: {Number(faucetTransfer.amountBoda).toLocaleString("en-US")} BODA to <code>{faucetTransfer.recipientAddress}</code> · {faucetTransfer.status}</span>
+              {faucetTransfer.txHash && <> · <a href={`https://sepolia.etherscan.io/tx/${faucetTransfer.txHash}`} target="_blank" rel="noreferrer">View on Etherscan ↗</a></>}
+              {(faucetTransfer.status === "SUBMITTED" || faucetTransfer.status === "PENDING") && (
+                <button className="button button-outline" disabled={faucetBusy} onClick={checkFaucetStatus} type="button">Check transfer status</button>
+              )}
+            </div>
+          )}
           <div className="dashboard-footer">
             <span><span className="footer-dot" /> Sepolia · Chain ID 11155111</span>
             <a href={`https://sepolia.etherscan.io/address/${TOKEN_ADDRESS}`} target="_blank" rel="noreferrer">Contract details ↗</a>
@@ -394,7 +481,7 @@ export default function BodaPreview({ tenants }) {
               </form>
               <p className="momo-status" data-kind={momoError ? "error" : ""} role="status" aria-live="polite">{momoStatus}</p>
               <p className="momo-demo-balance">Preview demo balance: <strong>{momoDemoBalance.toLocaleString("en-US")} demo BODA</strong></p>
-              <p className="momo-demo-note">Demo rate only. This off-chain balance is shared by this local preview and resets when its server restarts. It has no cash or token value.</p>
+              <p className="momo-demo-note">Demo rate only. This off-chain balance is saved to your account in PostgreSQL and has no cash or token value.</p>
               {momoReference && <div className="momo-transaction"><p>Reference: <code>{momoReference}</code></p><button className="button button-outline" disabled={momoBusy} onClick={checkMomoStatus} type="button">Check payment status</button></div>}
               <span className="use-case-status">Sandbox only · not a BODA purchase</span>
             </article>
@@ -414,11 +501,11 @@ export default function BodaPreview({ tenants }) {
             <div><p className="section-kicker">LOCAL SANDBOX</p><h2 id="order-preview-title">Preview a UGX-to-BODA order</h2></div>
             <span className="pilot-badge"><span /> Simulated only</span>
           </div>
-          <p className="order-preview-copy">Proposed quote: UGX 125 per BODA. This creates a local preview order only. It does not use the MTN EUR sandbox request, charge money, or send tokens.</p>
+          <p className="order-preview-copy">Proposed quote: UGX {UGX_PER_BODA} per BODA. This creates a local preview order only. It does not use the MTN EUR sandbox request, charge money, or send tokens.</p>
           <p className="demo-inventory">This quote is a local simulation. It does not check or change your wallet balance.</p>
           <form className="order-form" onSubmit={createDemoOrder}>
             <label htmlFor="demo-order-amount">Purchase amount (UGX)</label>
-            <input id="demo-order-amount" max="10000000" min="125" onChange={(event) => setOrderAmount(event.target.value)} required step="1" type="number" value={orderAmount} />
+            <input id="demo-order-amount" max={constants.MAX_ORDER_UGX} min={UGX_PER_BODA} onChange={(event) => setOrderAmount(event.target.value)} required step="1" type="number" value={orderAmount} />
             <div className="order-quote" aria-live="polite">
               <div><span>Estimated BODA</span><strong>{estimatedBoda.toLocaleString("en-US", { maximumFractionDigits: 3 })} BODA</strong></div>
               <div><span>MTN fee</span><strong>Not applied in this preview</strong></div>
@@ -446,9 +533,10 @@ export default function BodaPreview({ tenants }) {
           {!currentOrder && orderMessage && <p className="order-status-message" data-kind={orderError ? "error" : ""} role="status" aria-live="polite">{orderMessage}</p>}
           <div className="order-history">
             <h3>Preview order history</h3>
+            {ordersError && <p className="order-status-message" data-kind="error" role="status" aria-live="polite">{ordersError}</p>}
             <ul>{orders.length ? orders.map((order) => <li key={order.orderId}><span>{formatUgx(order.amountUgx)} · {order.bodaAmount.toLocaleString("en-US", { maximumFractionDigits: 3 })} BODA · {ORDER_STATUS_LABELS[order.status] || order.status}</span><code>{order.orderId.slice(0, 8)}</code></li>) : <li>No preview orders yet.</li>}</ul>
           </div>
-          <p className="order-preview-disclaimer">Orders are stored in local server memory and reset when it restarts. Status changes are simulated, not MTN payment confirmations. Demo orders never affect the BODA balance shown above or transfer tokens.</p>
+          <p className="order-preview-disclaimer">Orders are saved to PostgreSQL and persist across restarts. Status changes are simulated, not MTN payment confirmations. Demo orders never affect the BODA balance shown above or transfer tokens.</p>
         </section>
           </div>
         </details>
@@ -461,9 +549,9 @@ export default function BodaPreview({ tenants }) {
       <nav className="mobile-bottom-nav" aria-label="Main navigation">
         <a href="#wallet"><span aria-hidden="true">◉</span>Wallet</a>
         <a href="#test-tools" onClick={() => { const tools = document.getElementById("test-tools"); if (tools instanceof HTMLDetailsElement) tools.open = true; }}><span aria-hidden="true">⌁</span>Test tools</a>
-        <a href="/account"><span aria-hidden="true">♙</span>Account</a>
+        <Link href="/account"><span aria-hidden="true">♙</span>Account</Link>
       </nav>
-      <footer className="site-footer"><span>© Boda Coin</span><span>Built for the Sepolia testnet</span></footer>
+      <footer className="site-footer"><span>© Boda Coin</span><span><Link href="/account#support">Support</Link> · Built for the Sepolia testnet</span></footer>
     </div>
   );
 }

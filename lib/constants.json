@@ -1,0 +1,45 @@
+{
+  "APP_VERSION": "1.2.0",
+  "TOKEN_NAME": "Boda Coin",
+  "TOKEN_SYMBOL": "BODA",
+  "TOKEN_ADDRESS": "0x7082287C7C2191b2e92fB446D0363c9F2E32Ec9D",
+  "SEPOLIA_CHAIN_ID": "0xaa36a7",
+  "DECIMALS": 18,
+  "UGX_PER_BODA": 125,
+  "MAX_ORDER_UGX": 10000000,
+  "DEMO_BODA_PER_EUR": 100,
+  "MOMO_TEST_CURRENCY": "EUR",
+  "FAUCET_BODA_AMOUNT": 100,
+  "FAUCET_COOLDOWN_HOURS": 24,
+  "MAX_TREASURY_TRANSFER_BODA": 1000000,
+  "SUPPORT_CATEGORIES": ["general", "account", "wallet", "treasury", "other"],
+  "SUPPORT_STATUSES": ["OPEN", "IN_PROGRESS", "RESOLVED"],
+  "SUPPORT_PRIORITIES": ["low", "normal", "high"],
+  "ORDER_STATUSES": [
+    "QUOTE_CREATED",
+    "PENDING",
+    "SUCCESSFUL",
+    "DELIVERY_PENDING",
+    "FULFILLED",
+    "FAILED",
+    "REFUNDED"
+  ],
+  "ORDER_STATUS_LABELS": {
+    "QUOTE_CREATED": "Quote created",
+    "PENDING": "Payment pending (simulated)",
+    "SUCCESSFUL": "Successful (simulated)",
+    "DELIVERY_PENDING": "Delivery pending (simulated)",
+    "FULFILLED": "Fulfilled (simulated)",
+    "FAILED": "Failed (simulated)",
+    "REFUNDED": "Refunded (simulated)"
+  },
+  "ORDER_STATUS_TRANSITIONS": {
+    "QUOTE_CREATED": ["PENDING", "SUCCESSFUL", "FAILED"],
+    "PENDING": ["SUCCESSFUL", "FAILED"],
+    "SUCCESSFUL": ["DELIVERY_PENDING", "REFUNDED"],
+    "DELIVERY_PENDING": ["FULFILLED", "REFUNDED"],
+    "FULFILLED": [],
+    "FAILED": [],
+    "REFUNDED": []
+  }
+}

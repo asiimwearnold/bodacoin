@@ -6,12 +6,5 @@ export const runtime = "nodejs";
 export async function GET(request) {
   const access = await requireUserAccess(request);
   if (access instanceof Response) return access;
-  return jsonResponse({
-    configured: momoSandbox.isConfigured(),
-    environment: "sandbox",
-    testCurrency: "EUR",
-    realMoney: false,
-    creditsOnchainBoda: false,
-    demoBodaPerEur: 100,
-  });
+  return jsonResponse(momoSandbox.getConfig());
 }

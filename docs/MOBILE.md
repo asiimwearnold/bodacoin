@@ -2,7 +2,7 @@
 
 ## Current phone support
 
-The customer page has a mobile layout and a small bottom navigation for Wallet, Test tools, and Account. The app has a Next.js web manifest and 192×192 and 512×512 PNG icons. It does not currently include a service worker, offline storage, or native phone features.
+The customer page has a mobile layout and a small bottom navigation for Wallet, Test tools, and Account. The app has a Next.js web manifest and 192×192 and 512×512 PNG icons. It does not currently include a service worker, offline storage, or native phone features. The Next.js proxy excludes `/manifest.webmanifest` and `/icons/*` from the sign-in redirect so browsers can fetch them before authentication.
 
 ## Install the PWA
 

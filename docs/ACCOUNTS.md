@@ -32,9 +32,10 @@ The app deliberately stays locked when `NEXT_PUBLIC_PRIVY_APP_ID` is missing. Se
 ## What this milestone does not provide
 
 - Privy remains the identity provider. The app persists Privy IDs and account timestamps, not profile/contact details.
-- Orders and MTN sandbox payment references/status/demo credits persist in PostgreSQL. The treasury values remain illustrative and are not a chain balance or real BODA inventory.
-- `/admin` uses an explicit user-ID allowlist, not a full role/permission system. It reads demo-wide records through an admin-only API.
-- Wallet sign-in or embedded wallet creation does not mean Boda controls or backs the assets. The prototype currently reads BODA on Sepolia only and does not sign or send wallet transactions.
+- Orders and MTN sandbox payment references/status/demo credits persist in PostgreSQL. Demo treasury values are computed from saved demo orders and are not a chain balance or real BODA inventory.
+- `/admin` uses environment-configured admin/support/viewer role allowlists rather than a database permission system or SSO. It reads demo-wide records through admin APIs, and admin actions are recorded in the admin audit log.
+- Signed-in users can open and view their own support cases on `/account`; admin and support roles manage the case queue.
+- Wallet sign-in or embedded wallet creation does not mean Boda controls or backs the assets. The prototype reads BODA on Sepolia and does not ask the user's wallet to sign or send transactions; test faucet transfers are sent from the server-side treasury wallet.
 - Showing multiple tokens needs a supported-chain/token registry and reliable balance/transaction indexing. This is a future wallet-portfolio feature, separate from account sign-in.
 
 See [Security](SECURITY.md) and [Admin dashboard](ADMIN_DASHBOARD.md).

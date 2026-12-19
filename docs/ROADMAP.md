@@ -11,7 +11,13 @@
 - Local UGX quote and order-state simulation at proposed UGX 125 per BODA
 - PostgreSQL persistence for Privy IDs, demo order records, and MTN sandbox request/status/demo-credit records
 - Admin account directory and separate sandbox payment ledger
-- Illustrative treasury inventory and simulated order states
+- Simulated order states and demo treasury inventory derived from saved demo orders
+- Shared configuration constants, validation/order-state helpers, Node unit tests, ESLint, and a GitHub Actions CI workflow
+- In-process per-user rate limits on order, sandbox, and treasury write endpoints
+- Sepolia treasury faucet (100 test BODA per 24 hours per account and recipient) and admin treasury transfer panel with on-chain balance and transfer history
+- Server-side Sepolia treasury signing with chain-ID guard, transfer persistence, and confirmation status checks
+- Role-based admin access (admin/support/viewer), admin audit log, and customer support case queue with user case tracking
+- Public minimal health endpoint for hosting monitors and configurable customer support contact
 
 ## Not implemented
 
@@ -19,7 +25,7 @@
 - Production-grade order/payment ledger, reconciliation, or on-chain transaction history
 - Production MTN credentials, collections, refunds, or settlement reconciliation
 - Live UGX pricing, order limits, customer fees, KYC, or user terms
-- BODA minting, sale, transfer delivery, exchange listing, swap, or cash-out
+- Production BODA sale, minting, automated order-to-transfer delivery, exchange listing, swap, or cash-out
 - Public hosting or production security controls
 
 ## Milestones

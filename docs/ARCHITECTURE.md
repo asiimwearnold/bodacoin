@@ -16,7 +16,7 @@ The homepage is wallet-first on narrow screens. MTN and UGX simulations are grou
 
 ### Admin preview
 
-`/admin` is a read-only operations dashboard over the same in-memory demo order and inventory APIs. It derives wallet-address rows from order recipient addresses. It does not provide registered user profiles, real payment records, refunds, account permissions, or an audit log. The dashboard is a private preview aid, not a production back office; see [Admin dashboard](ADMIN_DASHBOARD.md).
+`/admin` is a preview operations dashboard over the same PostgreSQL-backed demo order, MoMo sandbox, derived inventory, Sepolia treasury, support case, and audit APIs. It derives customer order-recipient counts from order recipient addresses, can send testnet BODA from the treasury wallet (admin role only), and includes Support and Audit sections. It does not provide registered user profiles, real payment records, refunds, database-backed permissions/SSO, or production back-office controls. The dashboard is a private preview aid, not a production back office; see [Admin dashboard](ADMIN_DASHBOARD.md).
 
 ### Next.js server
 
@@ -30,8 +30,23 @@ The API provides:
 - `GET /api/demo-orders` and admin-only `GET /api/demo-inventory`
 - `POST /api/demo-orders`
 - `POST /api/demo-orders/:orderId/status`
+- `GET /api/treasury/faucet` and `POST /api/treasury/faucet`
+- `GET /api/treasury/transfers/:transferId`
+- `GET /api/support/cases` and `POST /api/support/cases`
+- public minimal `GET /api/health`
+- admin-only `POST /api/admin/treasury/transfer`, `GET /api/admin/support-cases`, `PATCH /api/admin/support-cases/:caseId`, and `GET /api/admin/audit`
 
-The MoMo handler (`scripts/momo-sandbox.js`) talks only to MTN's sandbox host. The order handler (`scripts/demo-orders.js`) holds orders and illustrative inventory in process memory. Restarting the server resets both. The order status controls are developer simulations and are not payment evidence. `proxy.js` verifies the Privy access token against the configured app's JWKS before serving protected pages; API handlers verify the session again. Write endpoints also reject cross-origin browser requests.
+The MoMo handler (`scripts/momo-sandbox.js`) talks only to MTN's sandbox host. The order and MoMo handlers persist demo records in PostgreSQL when `DATABASE_URL` is set; demo treasury availability is computed from saved orders. Shared constants live in `lib/constants.json`; validation, order-state, and in-process rate-limit helpers live under `lib/server/`. Rate limits are per server instance and complement, not replace, host-level limits. The order status controls are developer simulations and are not payment evidence. `proxy.js` verifies the Privy access token against the configured app's JWKS before serving protected pages; its matcher excludes static assets, the web manifest, and icons so the PWA remains installable. API handlers verify the session again. Write endpoints also reject cross-origin browser requests.
+
+### Sepolia treasury
+
+`scripts/treasury.js` signs ERC-20 `transfer` calls on Ethereum Sepolia using `SEPOLIA_RPC_URL` and a server-only key from `BODA_TREASURY_PRIVATE_KEY` (falling back to `PRIVATE_KEY`). It refuses to send unless the RPC reports Sepolia's chain ID, checks the treasury BODA and Sepolia ETH balances, validates recipient addresses and amounts, records each attempt in `boda_treasury_transfers`, and returns the transaction hash for Etherscan. Signed-in users can request the configured faucet amount (100 test BODA) once per 24 hours per account and recipient; admins can send custom amounts up to 1,000,000 BODA. Transfers are real testnet transactions with no real-world value and remain testnet-only. The transaction hash is returned immediately after broadcast; confirmation status is checked on demand through the transfer status route or when the admin overview refreshes.
+
+### Admin roles, support, and audit
+
+Admin access is configured with comma-separated Privy ID allowlists: `BODA_ADMIN_PRIVY_IDS` (admin role: full dashboard, treasury sends, audit log), `BODA_SUPPORT_PRIVY_IDS` (support role: read dashboard and manage support cases), and `BODA_VIEWER_PRIVY_IDS` (viewer role: read-only). `lib/server/admin-roles.js` resolves roles; `proxy.js` gates `/admin` and `/api/admin/*`, and route handlers enforce the specific role required for writes. If no role list is configured, admin routes return 503.
+
+Support cases are stored in `boda_support_cases` and created by signed-in users through `/api/support/cases`; admin and support roles update them through `/api/admin/support-cases/:caseId`. Admin audit events are stored in `boda_admin_audit_log` and written for treasury transfer attempts and support case updates; only the admin role can read `/api/admin/audit` and the Audit section. `GET /api/health` returns a minimal public status object (no secrets) and is excluded from the auth proxy redirect for uptime monitoring.
 
 ## Demo order flow
 

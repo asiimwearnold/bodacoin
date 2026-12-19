@@ -1,12 +1,14 @@
 const { randomUUID } = require("node:crypto");
 const path = require("node:path");
+const constants = require("../lib/constants.json");
 const { ensureDatabaseSchema, getDatabase } = require("../lib/server/database.js");
+const { isPrivyUserId, isUuid, parseMomoTestAmount } = require("../lib/server/validation.js");
 
 require("dotenv").config({ path: path.resolve(process.cwd(), ".env.momo") });
 
 const API_ROOT = "https://sandbox.momodeveloper.mtn.com";
-const TEST_CURRENCY = "EUR";
-const DEMO_BODA_PER_EUR = 100;
+const TEST_CURRENCY = constants.MOMO_TEST_CURRENCY;
+const DEMO_BODA_PER_EUR = constants.DEMO_BODA_PER_EUR;
 const TEST_SCENARIOS = Object.freeze({
   success: "46733123470",
   pending: "46733123453",
@@ -36,6 +38,17 @@ function credentials() {
 function isConfigured() {
   const values = credentials();
   return Boolean(values.apiUser && values.apiKey && values.subscriptionKey);
+}
+
+function getConfig() {
+  return {
+    configured: isConfigured(),
+    environment: "sandbox",
+    testCurrency: TEST_CURRENCY,
+    realMoney: false,
+    creditsOnchainBoda: false,
+    demoBodaPerEur: DEMO_BODA_PER_EUR,
+  };
 }
 
 async function parseJson(response) {
@@ -86,15 +99,15 @@ async function getAccessToken() {
 }
 
 function normalizeAmount(value) {
-  const amount = Number(value);
-  if (!Number.isInteger(amount) || amount < 1 || amount > 1000) {
-    throw new MomoSandboxError("Enter a whole-number test amount from 1 to 1,000 EUR.", 400);
+  const amount = parseMomoTestAmount(value);
+  if (amount === null) {
+    throw new MomoSandboxError(`Enter a whole-number test amount from 1 to 1,000 ${TEST_CURRENCY}.`, 400);
   }
   return String(amount);
 }
 
 async function requestTestPayment({ scenario, amount, userId }) {
-  if (typeof userId !== "string" || !userId.startsWith("did:privy:")) {
+  if (!isPrivyUserId(userId)) {
     throw new MomoSandboxError("Sign in to submit a sandbox request.", 401);
   }
   const payerNumber = TEST_SCENARIOS[scenario];
@@ -144,7 +157,7 @@ async function requestTestPayment({ scenario, amount, userId }) {
 }
 
 async function getTestPaymentStatus(referenceId, userId) {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(referenceId)) {
+  if (!isUuid(referenceId)) {
     throw new MomoSandboxError("That sandbox payment was not started by this preview session.", 404);
   }
 
@@ -171,17 +184,17 @@ async function getTestPaymentStatus(referenceId, userId) {
   const payload = await parseJson(response);
   if (!response.ok) throw mapMtnError(response.status);
   const allowedStatuses = new Set(["PENDING", "SUCCESSFUL", "FAILED"]);
-  const status = allowedStatuses.has(payload.status) ? payload.status : "PENDING";
-  const credit = status === "SUCCESSFUL" ? Number(payment.amount) * DEMO_BODA_PER_EUR : 0;
+  const reportedStatus = allowedStatuses.has(payload.status) ? payload.status : "PENDING";
+  const credit = reportedStatus === "SUCCESSFUL" ? Number(payment.amount) * DEMO_BODA_PER_EUR : 0;
   const [savedPayment] = await sql`UPDATE boda_momo_payments SET
-    status = ${status},
-    credited_demo_boda = CASE WHEN ${status} = 'SUCCESSFUL' AND credited_demo_boda = 0 THEN ${credit} ELSE credited_demo_boda END,
+    status = CASE WHEN status = 'SUCCESSFUL' THEN status ELSE ${reportedStatus} END,
+    credited_demo_boda = CASE WHEN ${reportedStatus} = 'SUCCESSFUL' AND credited_demo_boda = 0 THEN ${credit} ELSE credited_demo_boda END,
     updated_at = NOW()
-    WHERE reference_id = ${referenceId} AND user_id = ${userId} RETURNING credited_demo_boda`;
+    WHERE reference_id = ${referenceId} AND user_id = ${userId} RETURNING status, credited_demo_boda`;
   const [balance] = await sql`SELECT COALESCE(SUM(credited_demo_boda), 0)::text AS total FROM boda_momo_payments WHERE user_id = ${userId}`;
   return {
     referenceId,
-    status,
+    status: savedPayment.status,
     demoBodaCredited: Number(savedPayment.credited_demo_boda),
     demoBodaBalance: Number(balance.total),
     demoBodaPerEur: DEMO_BODA_PER_EUR,
@@ -196,4 +209,4 @@ async function getDemoBalance(userId) {
   return { demoBodaBalance: Number(balance.total), demoBodaPerEur: DEMO_BODA_PER_EUR, onChainBodaCredited: false };
 }
 
-module.exports = { MomoSandboxError, isConfigured, requestTestPayment, getTestPaymentStatus, getDemoBalance };
+module.exports = { MomoSandboxError, isConfigured, getConfig, requestTestPayment, getTestPaymentStatus, getDemoBalance };

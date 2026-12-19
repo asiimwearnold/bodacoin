@@ -21,21 +21,26 @@ For Hardhat network access, copy `.env.example` to `.env` and fill only the valu
 
 - `PRIVATE_KEY`: a dedicated test wallet's private key; never use a mainnet treasury key
 - `SEPOLIA_RPC_URL`: a Sepolia RPC URL from your provider
+- `BODA_TREASURY_PRIVATE_KEY`: optional dedicated Sepolia key for the faucet and admin treasury transfers; falls back to `PRIVATE_KEY`
 - `ETHERSCAN_API_KEY`: optional verification key
-- `POLYGON_RPC_URL` and `BSC_RPC_URL`: optional network endpoints; deployment scripts exist, but these networks are not the project's current target
 
 For MoMo sandbox use, copy `.env.momo.example` to `.env.momo` and configure the Collections sandbox subscription key, API User UUID, and API Key. The Next.js server loads these values from `.env.momo` when its server-side MoMo module starts. Keep both env files out of Git.
 
-Create a Privy app and enable email, SMS, and wallet login. Put its App ID in `NEXT_PUBLIC_PRIVY_APP_ID` in `.env`. Once you sign in, copy your Privy ID from `/account` and put it in `BODA_ADMIN_PRIVY_IDS` to access `/admin`. The account gate applies in local development and production; without the App ID the app redirects to a setup page and stays locked.
+Create a Privy app and enable email, SMS, and wallet login. Put its App ID in `NEXT_PUBLIC_PRIVY_APP_ID` in `.env`. Once you sign in, copy your Privy ID from `/account` and put it in `BODA_ADMIN_PRIVY_IDS` to access `/admin` with the full admin role. Optional `BODA_SUPPORT_PRIVY_IDS` and `BODA_VIEWER_PRIVY_IDS` grant support-case management and read-only access; `NEXT_PUBLIC_SUPPORT_EMAIL` sets the public support address. The account gate applies in local development and production; without the App ID the app redirects to a setup page and stays locked.
 
 ## Common commands
 
 ```powershell
-npm test
+npm run lint
 npm run compile
+npm test
+npm run test:unit
+npm run test:contract
 npm run deploy:local
 npm run dev
 ```
+
+Unit tests live in `tests/unit/` and use Node's built-in test runner; contract tests live in `test/`.
 
 `deploy:local` uses Hardhat's temporary local network; it is not Sepolia. `deploy:sepolia` submits a transaction to Sepolia and uses the `PRIVATE_KEY` and `SEPOLIA_RPC_URL` from `.env`:
 
@@ -43,7 +48,7 @@ npm run dev
 npm run deploy:sepolia
 ```
 
-Do not deploy to Polygon or BSC without separately reviewing the network configuration, contract, wallet, fees, and business purpose.
+Only Ethereum Sepolia is configured. Do not add mainnet networks without separately reviewing the network configuration, contract, wallet, fees, and business purpose.
 
 ## Local preview workflow
 

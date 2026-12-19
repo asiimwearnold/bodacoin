@@ -4,7 +4,7 @@
 
 The MoMo integration is a developer sandbox prototype. It sends Collections RequestToPay and status requests to MTN's sandbox endpoint using the sandbox target environment. It uses EUR and preconfigured test scenarios. It does not use a real subscriber wallet, charge real UGX, prove a UGX order was paid, sell BODA, or transfer tokens.
 
-The sandbox's successful payment updates an in-memory **demo** balance at the illustrative rate of 100 demo BODA per EUR. This is not the proposed UGX price. It resets when the local server restarts and has no cash or on-chain value.
+The sandbox's successful payment updates a PostgreSQL-backed **demo** balance at the illustrative rate of 100 demo BODA per EUR. This is not the proposed UGX price and has no cash or on-chain value. A `SUCCESSFUL` payment status is not allowed to regress to `PENDING` on later status checks.
 
 ## Credentials
 

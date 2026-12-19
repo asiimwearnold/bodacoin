@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { getRequestUserId, isBodaAdmin } from "./lib/server/privy-auth";
+import { getRequestUserId, isAdminAccessConfigured, isBodaAdmin } from "./lib/server/privy-auth";
 
 export async function proxy(request) {
   const { pathname } = request.nextUrl;
+  if (pathname === "/api/health") return NextResponse.next();
   if (pathname === "/login") return NextResponse.next();
   if (pathname === "/access") return NextResponse.redirect(new URL("/login", request.url));
 
@@ -24,7 +25,7 @@ export async function proxy(request) {
   }
 
   if (pathname === "/admin" || pathname.startsWith("/admin/") || pathname.startsWith("/api/admin/")) {
-    if (!process.env.BODA_ADMIN_PRIVY_IDS) {
+    if (!isAdminAccessConfigured()) {
       return new NextResponse("Admin access is not configured.", { status: 503 });
     }
     if (!isBodaAdmin(userId)) {
@@ -39,5 +40,5 @@ export async function proxy(request) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|manifest.webmanifest|icons/).*)"],
 };
